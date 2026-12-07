@@ -170,6 +170,13 @@ const D: Dict = {
 
   // ── Brand selector ──
   overall: { en: "Overall", zh: "全部品牌" },
+  // ── Channel split (Channel Tracker@… tabs) ──
+  channel: { en: "Channel", zh: "渠道" },
+  allChannels: { en: "Overall", zh: "全部渠道" },
+  channelTargetsNote: {
+    en: "Targets are set for the account as a whole, so a channel view shows actual numbers only.",
+    zh: "目标是按整体账户设定的,所以分渠道画面只显示实际数字。",
+  },
 
   // ── Error states ──
   unableToLoadData: { en: "Unable to load data", zh: "无法加载数据" },

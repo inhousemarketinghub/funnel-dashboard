@@ -79,7 +79,9 @@ export interface TabRule {
 
 export const TAB_RULES = {
   performance: { includes: ["performance tracker"], excludes: ["filter"] },
-  lead: { includes: ["lead"], excludes: ["filter"] },
+  // "channel tracker" is excluded so a per-channel tab such as
+  // "Channel Tracker@Lead Form" can never be mistaken for the lead tab.
+  lead: { includes: ["lead"], excludes: ["filter", "channel tracker"] },
   kpi: { includes: ["kpi"], excludes: [] },
   orderItems: { includes: ["order items"], excludes: [] },
 } satisfies Record<string, TabRule>;
@@ -99,6 +101,30 @@ export function pickPerformanceTab(tabs: SheetTab[], brandName?: string): string
     if (exact) return exact.name;
   }
   return pickTab(tabs, TAB_RULES.performance);
+}
+
+// ── Channel tabs ───────────────────────────────────────────────
+// A client that runs more than one acquisition channel (e.g. Messenger/PM ads
+// and Meta lead forms) can add one tab per channel named
+// "Channel Tracker@<Channel>", laid out exactly like the Performance Tracker.
+// The plain Performance Tracker stays the Overall view — these tabs only ADD a
+// per-channel breakdown and never feed the Overall numbers, so the channels are
+// not required to sum to Overall (Overall may include spend or lead sources
+// that belong to no channel). Sheets without such tabs behave exactly as before.
+const CHANNEL_TAB_PREFIX = "channel tracker@";
+
+export interface ChannelTab {
+  /** Display name — the text after "@" in the tab title */
+  channel: string;
+  tab: string;
+}
+
+/** Channel tabs in sheet order. Pure — exported for tests and diagnostics. */
+export function pickChannelTabs(tabs: SheetTab[]): ChannelTab[] {
+  return tabs
+    .filter((t) => t.name.toLowerCase().startsWith(CHANNEL_TAB_PREFIX))
+    .map((t) => ({ channel: t.name.slice(CHANNEL_TAB_PREFIX.length).trim(), tab: t.name }))
+    .filter((c) => c.channel !== "");
 }
 
 async function findPerformanceTab(sheetId: string, brandName?: string): Promise<string | null> {
@@ -1199,6 +1225,25 @@ export async function fetchPerformanceData(sheetId: string, brandName?: string):
     funnelType: detectFunnelTypeFromColumns(colMap),
     tracked: deriveTracked(colMap),
   };
+}
+
+export interface ChannelPerf extends PerfResult {
+  channel: string;
+}
+
+/** Daily metrics of every "Channel Tracker@…" tab; [] when the sheet has none. */
+export async function fetchChannelPerformance(sheetId: string): Promise<ChannelPerf[]> {
+  const channels = pickChannelTabs(await listSheetTabs(sheetId));
+  return Promise.all(channels.map(async ({ channel, tab }) => {
+    const rows = await fetchSheetData(sheetId, tab);
+    const colMap = detectPerfColumns(rows);
+    return {
+      channel,
+      data: parsePerformanceRows(rows),
+      funnelType: detectFunnelTypeFromColumns(colMap),
+      tracked: deriveTracked(colMap),
+    };
+  }));
 }
 
 export async function fetchLeadData(sheetId: string, brandName?: string): Promise<Lead[]> {
