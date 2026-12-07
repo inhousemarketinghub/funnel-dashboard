@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  TAB_RULES, buildPersonData, buildPersonDataFromRows, countEstShowUp, deriveTracked, diagnosePerfColumns, extractLeadRows, mergeTracked, parseCSVLine, parseLeadSalesCSV, parsePerformanceCSV, pickPerformanceTab, pickTab,
+  TAB_RULES, buildPersonData, buildPersonDataFromRows, countEstShowUp, deriveTracked, diagnosePerfColumns, extractLeadRows, mergeTracked, parseCSVLine, parseLeadSalesCSV, parsePerformanceCSV, pickChannelTabs, pickPerformanceTab, pickTab,
 } from "./sheets";
 
 const csvToRows = (csv: string) => csv.trim().split("\n").map((line) => parseCSVLine(line));
@@ -238,6 +238,35 @@ describe("pickTab", () => {
     const brandTabs = [...tabs, { name: "Performance Tracker@Carress", hidden: false, gid: 7 }];
     expect(pickPerformanceTab(brandTabs, "Carress")).toBe("Performance Tracker@Carress");
     expect(pickPerformanceTab(brandTabs)).toBe("Performance Tracker");
+  });
+});
+
+describe("channel tabs", () => {
+  const tabs = [
+    { name: "Dashboard", hidden: false, gid: 1 },
+    { name: "Channel Tracker@PM", hidden: false, gid: 7 },
+    { name: "Channel Tracker@Lead Form", hidden: false, gid: 8 },
+    { name: "Lead & Sales Tracker", hidden: false, gid: 2 },
+    { name: "Performance Tracker", hidden: false, gid: 4 },
+    { name: "Performance Tracker@Carress", hidden: false, gid: 9 },
+    { name: "channel tracker@", hidden: false, gid: 10 },
+  ];
+
+  it("lists channel tabs in sheet order, named by the text after @", () => {
+    expect(pickChannelTabs(tabs)).toEqual([
+      { channel: "PM", tab: "Channel Tracker@PM" },
+      { channel: "Lead Form", tab: "Channel Tracker@Lead Form" },
+    ]);
+  });
+
+  it("returns nothing for a sheet without channel tabs (brand tabs are not channels)", () => {
+    expect(pickChannelTabs(tabs.filter((t) => !t.name.toLowerCase().startsWith("channel")))).toEqual([]);
+  });
+
+  it("a channel tab named '…@Lead Form' placed first is never picked as the lead or performance tab", () => {
+    expect(pickTab(tabs, TAB_RULES.lead)).toBe("Lead & Sales Tracker");
+    expect(pickTab(tabs, TAB_RULES.performance)).toBe("Performance Tracker");
+    expect(pickPerformanceTab(tabs)).toBe("Performance Tracker");
   });
 });
 

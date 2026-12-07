@@ -170,6 +170,25 @@ const D: Dict = {
 
   // ── Brand selector ──
   overall: { en: "Overall", zh: "全部品牌" },
+  // ── Channel split (Channel Tracker@… tabs) ──
+  channel: { en: "Channel", zh: "渠道" },
+  channels: { en: "Channels", zh: "渠道" },
+  allChannels: { en: "Overall", zh: "全部渠道" },
+  channelComparison: { en: "Channel Comparison", zh: "渠道对比" },
+  channelLeads: { en: "Leads", zh: "Lead 数" },
+  costPerContact: { en: "Cost per Contact", zh: "每个联系成本" },
+  costPerVisit: { en: "Cost per Visit", zh: "每个到访成本" },
+  costPerAppointment: { en: "Cost per Appointment", zh: "每个预约成本" },
+  costPerOrder: { en: "Cost per Order", zh: "每张订单成本" },
+  channelBetter: { en: "Better of the channels", zh: "表现较好的渠道" },
+  channelCompareNote: {
+    en: "CPL is not like-for-like across channels: a lead-form lead already includes a phone number, a chat lead does not. Compare cost per contact, per appointment and per order. Ad spend includes 8% SST. ● marks the better channel.",
+    zh: "各渠道的 CPL 不能直接比:表单 lead 一进来就有电话,聊天 lead 没有。要比的是每个联系、每个预约、每张订单的成本。广告花费已含 8% SST。● 表示表现较好的渠道。",
+  },
+  channelTargetsNote: {
+    en: "Targets are set for the account as a whole, so a channel view shows actual numbers only.",
+    zh: "目标是按整体账户设定的,所以分渠道画面只显示实际数字。",
+  },
 
   // ── Error states ──
   unableToLoadData: { en: "Unable to load data", zh: "无法加载数据" },

@@ -13,6 +13,9 @@ import { BrandPerformance } from "./brand-performance";
 import { SummaryCards } from "./summary-cards";
 import { DateRangePicker } from "./date-range-picker";
 import { BrandSelector } from "./brand-selector";
+import { ChannelSelector } from "./channel-selector";
+import { ChannelComparison } from "./channel-comparison";
+import type { ComparisonRow } from "@/lib/channel-comparison";
 import { MonthPickerDialog } from "./month-picker-dialog";
 import { RefreshButton } from "./refresh-button";
 import { DataChangedBadge } from "./data-changed-badge";
@@ -54,6 +57,11 @@ interface Props {
   fetchedAtLabel: string | null;
   lang: Lang;
   activeSources?: string[];
+  /** Channel split ("Channel Tracker@…" tabs) — all optional so other callers are unaffected */
+  channels?: string[];
+  channelRows?: ComparisonRow[];
+  /** Selected channel; when set, target-based UI is hidden (channels have no targets of their own) */
+  activeChannel?: string | null;
 }
 
 const TABS = [
@@ -84,7 +92,9 @@ export function MobileDashboard({
   tm, lm, kpi, mom, insights, personData, funnelType, kpiItems,
   thisRangeLabel, prevRangeLabel, changedSinceReport, clientId, brands, hasMultiBrand, canReport,
   brandPerformance, sheetId, dataSource, fetchedAtLabel, lang, activeSources,
+  channels = [], channelRows = [], activeChannel = null,
 }: Props) {
+  const hideTargets = activeChannel !== null;
   const [tab, setTab] = useState<TabKey>("overview");
   const [selected, setSelected] = useState<KpiItem | null>(null);
 
@@ -112,6 +122,7 @@ export function MobileDashboard({
         <DataChangedBadge changes={changedSinceReport} lang={lang} />
         <div className="flex flex-wrap items-center gap-2">
           {hasMultiBrand && <BrandSelector clientId={clientId} brands={brands} lang={lang} />}
+          {channels.length > 0 && <ChannelSelector clientId={clientId} channels={channels} lang={lang} />}
           <Link href={`/${clientId}/trends`} className="topbar-btn">{t(lang, "trends")}</Link>
           {canReport && <MonthPickerDialog clientId={clientId} lang={lang} />}
           <DateRangePicker clientId={clientId} lang={lang} />
@@ -146,7 +157,10 @@ export function MobileDashboard({
       <div className="pt-4">
         {tab === "overview" && (
           <div className="space-y-4">
-            {/* Status banner */}
+            {/* Status banner (target-based → hidden in a channel view) */}
+            {hideTargets ? (
+              <p className="text-[12px] text-[var(--t4)]">{t(lang, "channelTargetsNote")}</p>
+            ) : (
             <div
               className="flex items-center gap-3 rounded-[12px] p-4"
               style={{ background: "var(--bg2)", boxShadow: "var(--shadow-sm)" }}
@@ -162,6 +176,7 @@ export function MobileDashboard({
                       : `${poorCount} need${poorCount > 1 ? "" : "s"} attention`)}
               </div>
             </div>
+            )}
 
             {/* Compact KPI tiles — tap to drill in */}
             <div className="grid grid-cols-2 gap-3">
@@ -170,7 +185,7 @@ export function MobileDashboard({
                   key={k.label}
                   onClick={() => setSelected(k)}
                   className="card-base relative text-left @container"
-                  style={{ padding: 14, borderLeft: `3px solid ${k.notTracked ? "var(--t4)" : statusColor(k.value)}` }}
+                  style={{ padding: 14, borderLeft: `3px solid ${k.notTracked || hideTargets ? "var(--t4)" : statusColor(k.value)}` }}
                 >
                   <div className="font-label mb-1 truncate text-[10px] uppercase tracking-wider text-[var(--t4)]">
                     {k.label}
@@ -178,17 +193,31 @@ export function MobileDashboard({
                   <div className={`num text-[clamp(14px,10cqw,20px)] font-bold leading-tight ${k.notTracked ? "text-[var(--t4)]" : "text-[var(--t1)]"}`}>
                     {k.notTracked ? t(lang, "notTracked") : k.actual}
                   </div>
-                  <div className="mt-1 text-[10px]" style={{ color: k.notTracked ? "var(--t4)" : statusColor(k.value) }}>
-                    {k.notTracked ? t(lang, "notTrackedHint") : `${statusText(k.value, lang)} · ${Math.round(k.value)}%`}
-                  </div>
+                  {(k.notTracked || !hideTargets) && (
+                    <div className="mt-1 text-[10px]" style={{ color: k.notTracked ? "var(--t4)" : statusColor(k.value) }}>
+                      {k.notTracked ? t(lang, "notTrackedHint") : `${statusText(k.value, lang)} · ${Math.round(k.value)}%`}
+                    </div>
+                  )}
                 </button>
               ))}
             </div>
 
-            {/* Insights */}
-            <Stagger className="grid grid-cols-1 gap-3" staggerMs={120}>
-              <SummaryCards insights={insights} />
-            </Stagger>
+            {/* Channel comparison */}
+            {channelRows.length > 0 && (
+              <div className="card-base">
+                <div className="font-label mb-3 text-[11px] uppercase tracking-widest text-[var(--t3)]">
+                  {t(lang, "channelComparison")}
+                </div>
+                <ChannelComparison channels={channels} rows={channelRows} activeChannel={activeChannel} lang={lang} />
+              </div>
+            )}
+
+            {/* Insights (target-based → Overall only) */}
+            {!hideTargets && (
+              <Stagger className="grid grid-cols-1 gap-3" staggerMs={120}>
+                <SummaryCards insights={insights} />
+              </Stagger>
+            )}
           </div>
         )}
 
@@ -217,12 +246,14 @@ export function MobileDashboard({
 
         {tab === "targets" && (
           <div className="space-y-4">
-            <div className="card-deep">
-              <div className="font-label mb-3 text-[11px] uppercase tracking-widest text-[var(--t3)]">
-                {t(lang, "kpiAchievement")}
+            {!hideTargets && (
+              <div className="card-deep">
+                <div className="font-label mb-3 text-[11px] uppercase tracking-widest text-[var(--t3)]">
+                  {t(lang, "kpiAchievement")}
+                </div>
+                <KPIChart items={kpiItems} lang={lang} />
               </div>
-              <KPIChart items={kpiItems} lang={lang} />
-            </div>
+            )}
             <div className="card-deep">
               <div className="font-label mb-3 text-[11px] uppercase tracking-widest text-[var(--t3)]">
                 {t(lang, "periodComparison")}
@@ -236,6 +267,7 @@ export function MobileDashboard({
                 lastMonth={prevRangeLabel}
                 funnelType={funnelType}
                 lang={lang}
+                hideKpi={hideTargets}
               />
             </div>
           </div>
@@ -264,17 +296,19 @@ export function MobileDashboard({
             <div className="num mb-3 text-[32px] font-bold leading-none text-[var(--t1)]">
               {selected.actual}
             </div>
-            <span
-              className="mb-5 inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
-              style={{ background: "var(--bg3)", color: selected.notTracked ? "var(--t4)" : statusColor(selected.value) }}
-            >
-              {selected.notTracked
-                ? t(lang, "notTrackedHint")
-                : `${statusText(selected.value, lang)} · ${Math.round(selected.value)}% ${t(lang, "ofTarget")}`}
-            </span>
+            {(selected.notTracked || !hideTargets) && (
+              <span
+                className="mb-5 inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                style={{ background: "var(--bg3)", color: selected.notTracked ? "var(--t4)" : statusColor(selected.value) }}
+              >
+                {selected.notTracked
+                  ? t(lang, "notTrackedHint")
+                  : `${statusText(selected.value, lang)} · ${Math.round(selected.value)}% ${t(lang, "ofTarget")}`}
+              </span>
+            )}
             <div className="space-y-1.5 text-[13px] text-[var(--t2)]">
-              <div>{selected.target}</div>
-              {selected.monthlyTarget && <div>{selected.monthlyTarget}</div>}
+              {!hideTargets && <div>{selected.target}</div>}
+              {!hideTargets && selected.monthlyTarget && <div>{selected.monthlyTarget}</div>}
               {selected.prevActual && <div>{t(lang, "previous")}: {selected.prevActual}</div>}
             </div>
             {selected.breakdown && selected.breakdown.length > 0 && (

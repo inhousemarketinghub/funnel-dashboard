@@ -1,11 +1,14 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getProjectPermissions } from "@/lib/auth";
-import { fetchKPIData, fetchOverallKPI, fetchBrandPerformance } from "@/lib/sheets";
+import { fetchKPIData, fetchOverallKPI, fetchBrandPerformance, fetchChannelPerformance } from "@/lib/sheets";
 import { getPerformanceData, getPersonData, getFreshness, getBrands, getKPIData, getOverallKPI, resolveDataSource } from "@/lib/data-source";
 import { changesSinceSnapshot } from "@/lib/report-audit";
 import { DataChangedBadge } from "@/components/dashboard/data-changed-badge";
-import type { PersonData, PerfResult, BrandPerformanceData } from "@/lib/sheets";
+import type { PersonData, PerfResult, BrandPerformanceData, ChannelPerf } from "@/lib/sheets";
 import { BrandSelector } from "@/components/dashboard/brand-selector";
+import { ChannelSelector } from "@/components/dashboard/channel-selector";
+import { ChannelComparison } from "@/components/dashboard/channel-comparison";
+import { buildChannelComparison } from "@/lib/channel-comparison";
 import { computeMetrics, computeMoM, computeAchievement } from "@/lib/metrics";
 import { fmtRM, fmtROAS } from "@/lib/utils";
 import { resolveSearchParams, getPreviousPeriod, formatRangeLabel, formatDateParam, todayKL } from "@/lib/dates";
@@ -190,6 +193,25 @@ export default async function DashboardPage({
     }
   }
 
+  // Channel split ("Channel Tracker@…" tabs, e.g. PM ads vs Lead Form ads).
+  // Always a direct sheet read — the mirror does not carry channel tabs — and
+  // best-effort: a failure only hides the channel UI, it never takes the
+  // dashboard down. Not offered on multi-brand sheets (brand × channel is not
+  // modelled). ?channel=<name> swaps the funnel figures to that channel's tab;
+  // targets belong to the account as a whole, so a channel view hides them.
+  const channelParam = Array.isArray(sp.channel) ? sp.channel[0] : sp.channel;
+  const channelPerf: ChannelPerf[] = fetchError || brands.length > 1
+    ? []
+    : await fetchChannelPerformance(client.sheet_id).catch(() => []);
+  const activeChannel = channelParam
+    ? channelPerf.find((c) => c.channel.toLowerCase() === channelParam.toLowerCase()) ?? null
+    : null;
+  if (activeChannel) {
+    perfResult = { data: activeChannel.data, funnelType: activeChannel.funnelType, tracked: activeChannel.tracked };
+  }
+  const channelView = activeChannel !== null;
+  const channelNames = channelPerf.map((c) => c.channel);
+
   const perfData = perfResult.data;
   const detectedFunnelType = perfResult.funnelType;
   const thisRangeRows = perfData.filter((r) => r.date >= reportStart && r.date <= reportEnd);
@@ -198,6 +220,14 @@ export default async function DashboardPage({
   const lm = computeMetrics(prevRangeRows, detectedFunnelType);
   const mom = computeMoM(tm, lm);
   const ach = computeAchievement(tm, kpi);
+
+  // Side-by-side comparison needs at least two channels to compare
+  const channelRows = channelPerf.length > 1
+    ? buildChannelComparison(
+        channelPerf.map((c) => computeMetrics(c.data.filter((r) => r.date >= reportStart && r.date <= reportEnd), c.funnelType)),
+        detectedFunnelType,
+      )
+    : [];
 
   const thisRangeLabel = formatRangeLabel(reportStart, reportEnd);
   const prevRangeLabel = formatRangeLabel(prevStart, prevEnd);
@@ -329,6 +359,11 @@ export default async function DashboardPage({
                 <BrandSelector clientId={clientId} brands={brands.length > 1 ? ["Overall", ...brands] : brands} lang={lang} />
               </Suspense>
             )}
+            {channelNames.length > 0 && (
+              <Suspense>
+                <ChannelSelector clientId={clientId} channels={channelNames} lang={lang} />
+              </Suspense>
+            )}
           </div>
         </div>
         <div className="flex items-start gap-2">
@@ -352,13 +387,31 @@ export default async function DashboardPage({
       {!fetchError && <>
       {/* KPI Cards: grouped by Frontend/Midend/Backend */}
       <div className="mb-8">
-        <HeroCards metrics={tm} kpi={kpi} achievement={{...ach, sales: paceAchSales, ad_spend: paceAchAdSpend, orders: paceAchOrders}} prevMetrics={lm} days={rangeDays} funnelType={detectedFunnelType || "appointment"} paceKpi={{sales: paceSales, ad_spend: paceAdSpend, orders: paceOrders}} lang={lang} tracked={perfResult.tracked} />
+        <HeroCards metrics={tm} kpi={kpi} achievement={{...ach, sales: paceAchSales, ad_spend: paceAchAdSpend, orders: paceAchOrders}} prevMetrics={lm} days={rangeDays} funnelType={detectedFunnelType || "appointment"} paceKpi={{sales: paceSales, ad_spend: paceAdSpend, orders: paceOrders}} lang={lang} tracked={perfResult.tracked} hideTargets={channelView} />
+        {channelView && (
+          <p className="mt-3 text-[12px] text-[var(--t4)]">{t(lang, "channelTargetsNote")}</p>
+        )}
       </div>
 
-      {/* Performance Summary */}
-      <Stagger className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8" staggerMs={150}>
-        <SummaryCards insights={insights} />
-      </Stagger>
+      {/* Channel Comparison — only for sheets with two or more channel tabs */}
+      {channelRows.length > 0 && (
+        <CardReveal delay={120} className="mb-8">
+          <div className="card-base">
+            <div className="font-label text-[11px] uppercase tracking-widest text-[var(--t3)] mb-1">{t(lang, "channels")}</div>
+            <BlurText>
+              <div className="text-[14px] font-semibold text-[var(--t1)] mb-4">{t(lang, "channelComparison")}</div>
+            </BlurText>
+            <ChannelComparison channels={channelNames} rows={channelRows} activeChannel={activeChannel?.channel ?? null} lang={lang} />
+          </div>
+        </CardReveal>
+      )}
+
+      {/* Performance Summary — target-based, so Overall only */}
+      {!channelView && (
+        <Stagger className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8" staggerMs={150}>
+          <SummaryCards insights={insights} />
+        </Stagger>
+      )}
 
       {/* Bento Grid */}
       <div className="bento">
@@ -378,21 +431,25 @@ export default async function DashboardPage({
             <BlurText>
               <div className="text-[14px] font-semibold text-[var(--t1)] mb-4">{t(lang, "periodComparison")}</div>
             </BlurText>
-            <MoMTable tm={tm} lm={lm} mom={mom} kpi={kpi} thisMonth={thisRangeLabel} lastMonth={prevRangeLabel} funnelType={detectedFunnelType} lang={lang} tracked={perfResult.tracked} />
-            <TargetChangeTimeline versions={targetVersions} rangeStart={reportStart.toISOString()} rangeEnd={reportEnd.toISOString()} lang={lang} />
+            <MoMTable tm={tm} lm={lm} mom={mom} kpi={kpi} thisMonth={thisRangeLabel} lastMonth={prevRangeLabel} funnelType={detectedFunnelType} lang={lang} tracked={perfResult.tracked} hideKpi={channelView} />
+            {!channelView && (
+              <TargetChangeTimeline versions={targetVersions} rangeStart={reportStart.toISOString()} rangeEnd={reportEnd.toISOString()} lang={lang} />
+            )}
           </div>
         </CardReveal>
 
-        {/* Row 3: KPI Achievement */}
-        <CardReveal delay={360} className="c12">
-          <div className="card-deep">
-            <div className="font-label text-[11px] uppercase tracking-widest text-[var(--t3)] mb-1">{t(lang, "targetsSection")}</div>
-            <BlurText>
-              <div className="text-[14px] font-semibold text-[var(--t1)] mb-4">{t(lang, "kpiAchievement")}</div>
-            </BlurText>
-            <KPIChart items={kpiItems} lang={lang} />
-          </div>
-        </CardReveal>
+        {/* Row 3: KPI Achievement — target-based, so Overall only */}
+        {!channelView && (
+          <CardReveal delay={360} className="c12">
+            <div className="card-deep">
+              <div className="font-label text-[11px] uppercase tracking-widest text-[var(--t3)] mb-1">{t(lang, "targetsSection")}</div>
+              <BlurText>
+                <div className="text-[14px] font-semibold text-[var(--t1)] mb-4">{t(lang, "kpiAchievement")}</div>
+              </BlurText>
+              <KPIChart items={kpiItems} lang={lang} />
+            </div>
+          </CardReveal>
+        )}
       </div>
 
       {/* Person Performance — bottom section */}
@@ -463,6 +520,9 @@ export default async function DashboardPage({
             sheetId={client.sheet_id}
             dataSource={dataSource}
             fetchedAtLabel={fetchedAtLabel}
+            channels={channelNames}
+            channelRows={channelRows}
+            activeChannel={activeChannel?.channel ?? null}
           />
         )}
       </div>

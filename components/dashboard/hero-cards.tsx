@@ -20,6 +20,9 @@ interface Props {
   /** Column presence per metric; defaults to all-tracked so existing callers
    *  (report page) keep today's behavior. */
   tracked?: TrackedMetrics;
+  /** Channel views have no targets of their own: show the actual figures only —
+   *  no status pill, no target/pace lines, no target-only expanders. */
+  hideTargets?: boolean;
 }
 
 function statusLabel(ach: number, lang: Lang): { text: string; color: string; bg: string } {
@@ -46,11 +49,15 @@ interface CardDef {
   expandContent?: React.ReactNode;
   /** Underlying column(s) missing in the sheet — render "Not tracked", not a fake 0 */
   notTracked?: boolean;
+  /** preLabel states a target (hidden when targets are hidden) */
+  preLabelIsTarget?: boolean;
+  /** expandContent shows targets/budgets only (hidden when targets are hidden) */
+  targetExpand?: boolean;
 }
 
 const ALL_TRACKED: TrackedMetrics = { appointment: true, est_showup: true, showup: true };
 
-export function HeroCards({ metrics: tm, kpi, achievement: ach, prevMetrics: lm, days, funnelType = "appointment", paceKpi, lang = "en", tracked = ALL_TRACKED }: Props) {
+export function HeroCards({ metrics: tm, kpi, achievement: ach, prevMetrics: lm, days, funnelType = "appointment", paceKpi, lang = "en", tracked = ALL_TRACKED, hideTargets = false }: Props) {
   const isWalkin = funnelType === "walkin";
   const pk = paceKpi || { sales: kpi.sales, ad_spend: kpi.ad_spend, orders: kpi.orders };
   const avgDaily = days > 0 ? tm.ad_spend / days : 0;
@@ -68,14 +75,14 @@ export function HeroCards({ metrics: tm, kpi, achievement: ach, prevMetrics: lm,
 
   const cards: CardDef[] = isWalkin ? [
     // Walk-in Row 1 (4 cards)
-    { label: t(lang, "totalSales"), value: fmtRM(tm.sales), rawValue: tm.sales, prefix: "RM", decimals: 2, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.sales)}`, achievement: ach.sales,
+    { label: t(lang, "totalSales"), value: fmtRM(tm.sales), rawValue: tm.sales, prefix: "RM", decimals: 2, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.sales)}`, achievement: ach.sales, targetExpand: true,
       expandContent: (<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "monthlyTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(kpi.sales)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "paceTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(pk.sales)}</div></div></div>),
     },
-    { label: t(lang, "totalAdSpend"), value: fmtRM(tm.ad_spend), rawValue: tm.ad_spend, prefix: "RM", decimals: 2, preLabel: `${t(lang, "monthlyTarget")}: ${fmtRM(kpi.ad_spend)}`, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.ad_spend)}`, achievement: ach.ad_spend,
+    { label: t(lang, "totalAdSpend"), value: fmtRM(tm.ad_spend), rawValue: tm.ad_spend, prefix: "RM", decimals: 2, preLabel: `${t(lang, "monthlyTarget")}: ${fmtRM(kpi.ad_spend)}`, preLabelIsTarget: true, targetExpand: true, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.ad_spend)}`, achievement: ach.ad_spend,
       expandContent: (<div className="space-y-3">{hasSpendSplit && (<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "leadFunnelAdSpend")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(leadFunnelTaxed)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "brandingAdSpend")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(brandingTaxed)}</div></div></div>)}<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "targetedDailyBudget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(targetedDailyBudget)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "currentDailyBudget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(kpi.daily_ad)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "avgDaily")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(avgDaily)}</div></div></div></div>),
     },
     { label: t(lang, "cpaPct"), value: `${tm.cpa_pct.toFixed(2)}%`, rawValue: tm.cpa_pct, suffix: "%", decimals: 2, kpiLabel: `${t(lang, "target")}: ${kpi.cpa_pct}%`, achievement: tm.cpa_pct > 0 ? (kpi.cpa_pct / tm.cpa_pct) * 100 : 0 },
-    { label: t(lang, "orders"), value: String(tm.orders), rawValue: tm.orders, kpiLabel: `${t(lang, "pace")}: ${Math.round(pk.orders)}`, achievement: ach.orders,
+    { label: t(lang, "orders"), value: String(tm.orders), rawValue: tm.orders, kpiLabel: `${t(lang, "pace")}: ${Math.round(pk.orders)}`, achievement: ach.orders, targetExpand: true,
       expandContent: (<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "monthlyTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{kpi.orders}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "paceTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{Math.round(pk.orders)}</div></div></div>),
     },
     // Walk-in Row 2 (4 cards)
@@ -94,14 +101,14 @@ export function HeroCards({ metrics: tm, kpi, achievement: ach, prevMetrics: lm,
     { label: t(lang, "aov"), value: fmtRM(tm.aov), rawValue: tm.aov, prefix: "RM", decimals: 2, kpiLabel: `${t(lang, "target")}: ${fmtRM(kpi.aov)}`, achievement: ach.aov },
   ] : [
     // Appointment Row 1 (5 cards)
-    { label: t(lang, "totalSales"), value: fmtRM(tm.sales), rawValue: tm.sales, prefix: "RM", decimals: 2, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.sales)}`, achievement: ach.sales,
+    { label: t(lang, "totalSales"), value: fmtRM(tm.sales), rawValue: tm.sales, prefix: "RM", decimals: 2, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.sales)}`, achievement: ach.sales, targetExpand: true,
       expandContent: (<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "monthlyTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(kpi.sales)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "paceTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(pk.sales)}</div></div></div>),
     },
-    { label: t(lang, "totalAdSpend"), value: fmtRM(tm.ad_spend), rawValue: tm.ad_spend, prefix: "RM", decimals: 2, preLabel: `${t(lang, "monthlyTarget")}: ${fmtRM(kpi.ad_spend)}`, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.ad_spend)}`, achievement: ach.ad_spend,
+    { label: t(lang, "totalAdSpend"), value: fmtRM(tm.ad_spend), rawValue: tm.ad_spend, prefix: "RM", decimals: 2, preLabel: `${t(lang, "monthlyTarget")}: ${fmtRM(kpi.ad_spend)}`, preLabelIsTarget: true, targetExpand: true, kpiLabel: `${t(lang, "pace")}: ${fmtRM(pk.ad_spend)}`, achievement: ach.ad_spend,
       expandContent: (<div className="space-y-3">{hasSpendSplit && (<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "leadFunnelAdSpend")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(leadFunnelTaxed)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "brandingAdSpend")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(brandingTaxed)}</div></div></div>)}<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "targetedDailyBudget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(targetedDailyBudget)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "currentDailyBudget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(kpi.daily_ad)}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "avgDaily")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{fmtRM(avgDaily)}</div></div></div></div>),
     },
     { label: t(lang, "cpaPct"), value: `${tm.cpa_pct.toFixed(2)}%`, rawValue: tm.cpa_pct, suffix: "%", decimals: 2, kpiLabel: `${t(lang, "target")}: ${kpi.cpa_pct}%`, achievement: tm.cpa_pct > 0 ? (kpi.cpa_pct / tm.cpa_pct) * 100 : 0 },
-    { label: t(lang, "orders"), value: String(tm.orders), rawValue: tm.orders, kpiLabel: `${t(lang, "pace")}: ${Math.round(pk.orders)}`, achievement: ach.orders,
+    { label: t(lang, "orders"), value: String(tm.orders), rawValue: tm.orders, kpiLabel: `${t(lang, "pace")}: ${Math.round(pk.orders)}`, achievement: ach.orders, targetExpand: true,
       expandContent: (<div className="flex gap-4 flex-wrap"><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "monthlyTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{kpi.orders}</div></div><div><div className="text-[10px] text-[var(--t4)] uppercase tracking-wider mb-1">{t(lang, "paceTarget")}</div><div className="num text-[clamp(12px,7.5cqw,15px)] font-semibold text-[var(--t1)]">{Math.round(pk.orders)}</div></div></div>),
     },
     { label: t(lang, "aov"), value: fmtRM(tm.aov), rawValue: tm.aov, prefix: "RM", decimals: 2, kpiLabel: `${t(lang, "target")}: ${fmtRM(kpi.aov)}`, achievement: ach.aov },
@@ -161,7 +168,7 @@ export function HeroCards({ metrics: tm, kpi, achievement: ach, prevMetrics: lm,
             // keying by it would remount every card on language switch — and the
             // Stagger reveal only fires once (it unobserves), leaving the remounted
             // cards stuck at opacity:0 (blank). Position keys keep cards mounted.
-            <KPICard key={startIndex + i} card={card} accent={ACCENT_COLORS[startIndex + i]} lang={lang} />
+            <KPICard key={startIndex + i} card={card} accent={ACCENT_COLORS[startIndex + i]} lang={lang} hideTargets={hideTargets} />
           ))}
         </Stagger>
       </div>
@@ -177,8 +184,15 @@ export function HeroCards({ metrics: tm, kpi, achievement: ach, prevMetrics: lm,
   );
 }
 
-function KPICard({ card, accent, lang }: { card: CardDef; accent: string; lang: Lang }) {
+function KPICard({ card: rawCard, accent, lang, hideTargets = false }: { card: CardDef; accent: string; lang: Lang; hideTargets?: boolean }) {
   const [open, setOpen] = useState(false);
+  const card: CardDef = hideTargets
+    ? {
+        ...rawCard,
+        preLabel: rawCard.preLabelIsTarget ? undefined : rawCard.preLabel,
+        expandContent: rawCard.targetExpand ? undefined : rawCard.expandContent,
+      }
+    : rawCard;
   const status = statusLabel(card.achievement, lang);
 
   if (card.notTracked) {
@@ -221,14 +235,16 @@ function KPICard({ card, accent, lang }: { card: CardDef; accent: string; lang: 
           className="text-[clamp(15px,11cqw,28px)] font-bold"
         />
       </div>
-      <span
-        className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-[2px] rounded-full"
-        style={{ background: status.bg, color: status.color }}
-      >
-        {status.text}
-      </span>
+      {!hideTargets && (
+        <span
+          className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-[2px] rounded-full"
+          style={{ background: status.bg, color: status.color }}
+        >
+          {status.text}
+        </span>
+      )}
       {card.preLabel && <div className="text-[11px] text-[var(--t3)] mt-[5px]">{card.preLabel}</div>}
-      <div className="text-[11px] text-[var(--t3)] mt-[5px]">{card.kpiLabel}</div>
+      {!hideTargets && <div className="text-[11px] text-[var(--t3)] mt-[5px]">{card.kpiLabel}</div>}
 
       {card.expandContent && (
         <>

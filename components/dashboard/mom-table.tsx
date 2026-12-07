@@ -108,6 +108,7 @@ export function MoMTable({
   funnelType = "appointment",
   lang = "en",
   tracked,
+  hideKpi = false,
 }: {
   tm: FunnelMetrics;
   lm: FunnelMetrics;
@@ -118,6 +119,8 @@ export function MoMTable({
   funnelType?: string;
   lang?: Lang;
   tracked?: TrackedMetrics;
+  /** Channel views have no targets of their own — drop the KPI column */
+  hideKpi?: boolean;
 }) {
   const rows = buildRows(tm, lm, mom, kpi, funnelType, lang, tracked);
 
@@ -138,9 +141,11 @@ export function MoMTable({
             <th className={TH} style={{ padding: "10px 16px" }}>
               {t(lang, "pop")}
             </th>
-            <th className={TH} style={{ padding: "10px 16px" }}>
-              {t(lang, "kpiCol")}
-            </th>
+            {!hideKpi && (
+              <th className={TH} style={{ padding: "10px 16px" }}>
+                {t(lang, "kpiCol")}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -167,12 +172,14 @@ export function MoMTable({
               <td style={{ padding: "12px 16px" }}>
                 <MoMBadge value={r.mom} inverted={r.inverted} />
               </td>
-              <td
-                className="text-[13px] text-[var(--t4)] num"
-                style={{ padding: "12px 16px" }}
-              >
-                {r.kpiFmt}
-              </td>
+              {!hideKpi && (
+                <td
+                  className="text-[13px] text-[var(--t4)] num"
+                  style={{ padding: "12px 16px" }}
+                >
+                  {r.kpiFmt}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -38,6 +38,34 @@ leads — flag this to the user before building anything on top of them.
 If a sheet lacks the `Est.Show Up` column the figure reports 0 — "not tracked" —
 rather than silently substituting a differently-scoped number from another tab.
 
+## Channel tabs (`Channel Tracker@<Channel>`) — optional per-channel split
+
+A client running more than one acquisition channel (e.g. chat/PM ads vs
+lead-form ads) can add one tab per channel named
+`Channel Tracker@<Channel>`, laid out **exactly like the Performance Tracker**
+(same header text, so `detectPerfColumns` parses it unchanged). The text after
+`@` is the name shown in the dashboard.
+
+- The plain `Performance Tracker` stays the **Overall** view. Channel tabs only
+  add the Overall / channel switch (`?channel=`) and the Channel Comparison
+  card; they never feed the Overall numbers and are **not required to sum to
+  Overall** (Overall may include spend or lead sources that belong to no channel).
+- They are deliberately *not* named `Performance Tracker@…`: that prefix means
+  "brand", and brand tabs are merged into Overall and each expect their own KPI
+  section.
+- Always read straight from the sheet, even for `data_source: "db"` clients —
+  the mirror does not carry them. A read failure only hides the channel UI.
+- Targets (KPI Indicator) belong to the account as a whole, so a channel view
+  shows actual figures only — no status pills, no KPI column, no KPI chart.
+- CPL is not like-for-like across channels (a lead-form lead is born at the
+  Contact stage); the comparison card therefore never marks a CPL "winner" and
+  adds cost per contact / appointment / order rows.
+- Not offered on multi-brand sheets, and not yet wired into Trends or the
+  monthly Report.
+
+How a sheet decides which spend and which leads belong to a channel is the
+sheet's own business (its formulas); the dashboard only reads the result.
+
 ## Header matching is substring-based — watch for overlapping names
 
 `findCol()` returns the **first** header containing a keyword. When one header
