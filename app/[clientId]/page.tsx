@@ -7,8 +7,6 @@ import { DataChangedBadge } from "@/components/dashboard/data-changed-badge";
 import type { PersonData, PerfResult, BrandPerformanceData, ChannelPerf } from "@/lib/sheets";
 import { BrandSelector } from "@/components/dashboard/brand-selector";
 import { ChannelSelector } from "@/components/dashboard/channel-selector";
-import { ChannelComparison } from "@/components/dashboard/channel-comparison";
-import { buildChannelComparison } from "@/lib/channel-comparison";
 import { computeMetrics, computeMoM, computeAchievement } from "@/lib/metrics";
 import { fmtRM, fmtROAS } from "@/lib/utils";
 import { resolveSearchParams, getPreviousPeriod, formatRangeLabel, formatDateParam, todayKL } from "@/lib/dates";
@@ -221,14 +219,6 @@ export default async function DashboardPage({
   const mom = computeMoM(tm, lm);
   const ach = computeAchievement(tm, kpi);
 
-  // Side-by-side comparison needs at least two channels to compare
-  const channelRows = channelPerf.length > 1
-    ? buildChannelComparison(
-        channelPerf.map((c) => computeMetrics(c.data.filter((r) => r.date >= reportStart && r.date <= reportEnd), c.funnelType)),
-        detectedFunnelType,
-      )
-    : [];
-
   const thisRangeLabel = formatRangeLabel(reportStart, reportEnd);
   const prevRangeLabel = formatRangeLabel(prevStart, prevEnd);
 
@@ -393,19 +383,6 @@ export default async function DashboardPage({
         )}
       </div>
 
-      {/* Channel Comparison — only for sheets with two or more channel tabs */}
-      {channelRows.length > 0 && (
-        <CardReveal delay={120} className="mb-8">
-          <div className="card-base">
-            <div className="font-label text-[11px] uppercase tracking-widest text-[var(--t3)] mb-1">{t(lang, "channels")}</div>
-            <BlurText>
-              <div className="text-[14px] font-semibold text-[var(--t1)] mb-4">{t(lang, "channelComparison")}</div>
-            </BlurText>
-            <ChannelComparison channels={channelNames} rows={channelRows} activeChannel={activeChannel?.channel ?? null} lang={lang} />
-          </div>
-        </CardReveal>
-      )}
-
       {/* Performance Summary — target-based, so Overall only */}
       {!channelView && (
         <Stagger className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8" staggerMs={150}>
@@ -521,7 +498,6 @@ export default async function DashboardPage({
             dataSource={dataSource}
             fetchedAtLabel={fetchedAtLabel}
             channels={channelNames}
-            channelRows={channelRows}
             activeChannel={activeChannel?.channel ?? null}
           />
         )}

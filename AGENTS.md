@@ -47,9 +47,9 @@ lead-form ads) can add one tab per channel named
 `@` is the name shown in the dashboard.
 
 - The plain `Performance Tracker` stays the **Overall** view. Channel tabs only
-  add the Overall / channel switch (`?channel=`) and the Channel Comparison
-  card; they never feed the Overall numbers and are **not required to sum to
-  Overall** (Overall may include spend or lead sources that belong to no channel).
+  add the Overall / channel switch (`?channel=`) above the cards; they never
+  feed the Overall numbers and are **not required to sum to Overall** (Overall
+  may include spend or lead sources that belong to no channel).
 - They are deliberately *not* named `Performance Tracker@…`: that prefix means
   "brand", and brand tabs are merged into Overall and each expect their own KPI
   section.
@@ -58,8 +58,9 @@ lead-form ads) can add one tab per channel named
 - Targets (KPI Indicator) belong to the account as a whole, so a channel view
   shows actual figures only — no status pills, no KPI column, no KPI chart.
 - CPL is not like-for-like across channels (a lead-form lead is born at the
-  Contact stage); the comparison card therefore never marks a CPL "winner" and
-  adds cost per contact / appointment / order rows.
+  Contact stage) — keep that in mind before building any side-by-side view.
+  A dedicated comparison card was built and removed: it was a long section for
+  something the switch already answers.
 - Not offered on multi-brand sheets, and not yet wired into Trends or the
   monthly Report.
 

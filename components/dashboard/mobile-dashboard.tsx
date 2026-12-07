@@ -14,8 +14,6 @@ import { SummaryCards } from "./summary-cards";
 import { DateRangePicker } from "./date-range-picker";
 import { BrandSelector } from "./brand-selector";
 import { ChannelSelector } from "./channel-selector";
-import { ChannelComparison } from "./channel-comparison";
-import type { ComparisonRow } from "@/lib/channel-comparison";
 import { MonthPickerDialog } from "./month-picker-dialog";
 import { RefreshButton } from "./refresh-button";
 import { DataChangedBadge } from "./data-changed-badge";
@@ -59,7 +57,6 @@ interface Props {
   activeSources?: string[];
   /** Channel split ("Channel Tracker@…" tabs) — all optional so other callers are unaffected */
   channels?: string[];
-  channelRows?: ComparisonRow[];
   /** Selected channel; when set, target-based UI is hidden (channels have no targets of their own) */
   activeChannel?: string | null;
 }
@@ -92,7 +89,7 @@ export function MobileDashboard({
   tm, lm, kpi, mom, insights, personData, funnelType, kpiItems,
   thisRangeLabel, prevRangeLabel, changedSinceReport, clientId, brands, hasMultiBrand, canReport,
   brandPerformance, sheetId, dataSource, fetchedAtLabel, lang, activeSources,
-  channels = [], channelRows = [], activeChannel = null,
+  channels = [], activeChannel = null,
 }: Props) {
   const hideTargets = activeChannel !== null;
   const [tab, setTab] = useState<TabKey>("overview");
@@ -201,16 +198,6 @@ export function MobileDashboard({
                 </button>
               ))}
             </div>
-
-            {/* Channel comparison */}
-            {channelRows.length > 0 && (
-              <div className="card-base">
-                <div className="font-label mb-3 text-[11px] uppercase tracking-widest text-[var(--t3)]">
-                  {t(lang, "channelComparison")}
-                </div>
-                <ChannelComparison channels={channels} rows={channelRows} activeChannel={activeChannel} lang={lang} />
-              </div>
-            )}
 
             {/* Insights (target-based → Overall only) */}
             {!hideTargets && (
